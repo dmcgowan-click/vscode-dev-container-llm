@@ -19,6 +19,14 @@ get_default_branch() {
   git remote show origin 2>/dev/null | sed -n 's/.*HEAD branch: //p'
 }
 
+# Changes reach the default branch only through a reviewed PR
+require_feature_branch() {
+  if [ "$(git branch --show-current)" = "$(get_default_branch)" ]; then
+    echo "Error: on the default branch; create a feature branch first" >&2
+    exit 1
+  fi
+}
+
 case "${1:-help}" in
   diff)
     DEFAULT_BRANCH=$(get_default_branch)
@@ -38,6 +46,7 @@ case "${1:-help}" in
     ;;
 
   create)
+    require_feature_branch
     TITLE="${2:?Error: title required}"
     BODY="${3:?Error: body required}"
     gh pr create --title "$TITLE" --body "$BODY" 2>&1
@@ -52,6 +61,7 @@ case "${1:-help}" in
     ;;
 
   push)
+    require_feature_branch
     CURRENT_BRANCH=$(git branch --show-current)
     git push origin "$CURRENT_BRANCH" 2>&1
     ;;
