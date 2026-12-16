@@ -115,11 +115,14 @@ stdout_logfile=/var/log/supervisor/ollama.out.log
 environment=OLLAMA_MAX_LOADED_MODELS="2",OLLAMA_NUM_GPU=1,OLLAMA_CONTEXT_LENGTH=128000,HOME=/home/ubuntu/
 EOF
 
-#Install Opencode AI for custom model interaction (I think?! I'm new to this!)
-RUN npm install -g opencode-ai
-
-#Install Firebase CLI
-RUN npm install -g firebase-tools
+#Install global npm packages
+## * opencode-ai: Opencode AI for custom model interaction (I think?! I'm new to this!)
+## * firebase-tools: Firebase CLI
+## * @anthropic-ai/claude-code: Claude Code CLI
+RUN npm install -g \
+    opencode-ai \
+    firebase-tools \
+    @anthropic-ai/claude-code
 
 # Add non priviledged user but give sudo access
 # RUN useradd -m ${DEV_USER} #Keeping for historical reasons, default user of ubuntu is now used
@@ -133,7 +136,7 @@ RUN curl -fsSL https://get.pulumi.com | sh \
     && echo "export PATH=\"/home/ubuntu/.pulumi/bin:\$PATH\"" >> /home/ubuntu/.bashrc
 
 # Copy skills to Claude config
-COPY ${DEV_CONTAINER_PATH}/skills/ /home/${DEV_USER}/.claude/skills/
+COPY --chown=${DEV_USER}:${DEV_USER} ${DEV_CONTAINER_PATH}/skills/ /home/${DEV_USER}/.claude/skills/
 
 # Symlink skills into Copilot config so VS Code picks them up by default
 RUN mkdir -p /home/${DEV_USER}/.copilot/skills \
