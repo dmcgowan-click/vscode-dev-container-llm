@@ -19,6 +19,12 @@ RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y build-essential ca-certificates curl gh git gnupg2 jq nano nvidia-utils-590 python3 python3-pip rsync sudo unzip yq zstd
 
+#Install headless Chromium dependencies required for rendering mermaid diagrams
+RUN apt-get install -y --no-install-recommends \
+    libnspr4 libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libcups2t64 \
+    libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 \
+    libpango-1.0-0 libcairo2 libasound2t64 fonts-liberation
+
 # Docker Installation Steps
 ## Add Docker's official GPG key
 RUN install -m 0755 -d /etc/apt/keyrings \
