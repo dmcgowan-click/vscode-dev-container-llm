@@ -19,6 +19,12 @@ RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y build-essential ca-certificates curl gh git gnupg2 jq nano nvidia-utils-590 python3 python3-pip rsync sudo unzip yq zstd
 
+#Install headless Chromium dependencies required for rendering mermaid diagrams
+RUN apt-get install -y --no-install-recommends \
+    libnspr4 libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libcups2t64 \
+    libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 \
+    libpango-1.0-0 libcairo2 libasound2t64 fonts-liberation
+
 # Docker Installation Steps
 ## Add Docker's official GPG key
 RUN install -m 0755 -d /etc/apt/keyrings \
@@ -70,6 +76,12 @@ RUN echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.
     && apt-get update \
     && apt-get install -y google-cloud-cli google-cloud-cli-cloud-run-proxy
 
+# Install Terraform
+RUN curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") main" | tee /etc/apt/sources.list.d/hashicorp.list \
+    && apt-get update \
+    && apt-get install -y terraform
+
 # Install AWSCLI
 RUN curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" \
     && unzip awscliv2.zip \
@@ -103,8 +115,14 @@ stdout_logfile=/var/log/supervisor/ollama.out.log
 environment=OLLAMA_MAX_LOADED_MODELS="2",OLLAMA_NUM_GPU=1,OLLAMA_CONTEXT_LENGTH=128000,HOME=/home/ubuntu/
 EOF
 
-#Install Opencode AI for custom model interaction (I think?! I'm new to this!)
-RUN npm install -g opencode-ai
+#Install global npm packages
+## * opencode-ai: Opencode AI for custom model interaction (I think?! I'm new to this!)
+## * firebase-tools: Firebase CLI
+## * @anthropic-ai/claude-code: Claude Code CLI
+RUN npm install -g \
+    opencode-ai \
+    firebase-tools \
+    @anthropic-ai/claude-code
 
 # Add non priviledged user but give sudo access
 # RUN useradd -m ${DEV_USER} #Keeping for historical reasons, default user of ubuntu is now used
@@ -118,7 +136,12 @@ RUN curl -fsSL https://get.pulumi.com | sh \
     && echo "export PATH=\"/home/ubuntu/.pulumi/bin:\$PATH\"" >> /home/ubuntu/.bashrc
 
 # Copy skills to Claude config
-COPY ${DEV_CONTAINER_PATH}/skills/ /home/${DEV_USER}/.claude/skills/
+COPY --chown=${DEV_USER}:${DEV_USER} ${DEV_CONTAINER_PATH}/skills/ /home/${DEV_USER}/.claude/skills/
+
+# Symlink skills into Copilot config so VS Code picks them up by default
+RUN mkdir -p /home/${DEV_USER}/.copilot/skills \
+    && ln -s /home/${DEV_USER}/.claude/skills/pr-summary /home/${DEV_USER}/.copilot/skills/pr-summary \
+    && ln -s /home/${DEV_USER}/.claude/skills/stc /home/${DEV_USER}/.copilot/skills/stc
 
 #WARNING: All steps below are manadatory for this to work as a dev container ... period. If you miss these steps, you will just get an useless error message
 #         Ensure all steps run as the non priviledged developer user.
@@ -129,6 +152,7 @@ RUN mkdir -p \
     /home/${DEV_USER}/.local \
     /home/${DEV_USER}/.config/gcloud \
     /home/${DEV_USER}/.config/gh \
+    /home/${DEV_USER}/.config/configstore \
     /home/${DEV_USER}/.ssh \
     /home/${DEV_USER}/.vscode \
     /home/${DEV_USER}/.vscode-server \
